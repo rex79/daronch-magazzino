@@ -51,5 +51,38 @@ Da fare sul tuo Mac. Serve `DATABASE_URL` di Neon nel file `.env`, la CLI `herok
 - [ ] Lascia Heroku in manutenzione e spegnilo solo dopo qualche giorno di uso senza problemi.
 
 ## 5. Dopo il lancio
-- [ ] Pianifica un export CSV periodico (da Admin o con `npm run export:csv`) come backup di emergenza.
+- [ ] Configura il backup giornaliero su FTP (sezione 6). L'export CSV da Admin resta utile per una copia leggibile in Excel.
 - [ ] Controlla ogni tanto il consumo di ore di calcolo su Neon.
+
+## 6. Backup giornaliero su FTP
+Ogni notte (02:15 UTC) GitHub Actions esegue `.github/workflows/backup.yml`: fa il dump del database con `pg_dump`, lo carica sul server FTP come `magazzino-AAAA-MM-GG.dump` (o `.dump.gpg` se cifrato) e cancella i backup più vecchi di 90 giorni. Tocca solo i file con quel nome, il resto della cartella non viene mai modificato.
+
+### Configurazione (una volta)
+- [ ] **[Tu]** Crea sul server FTP la cartella dei backup (es. `backup-magazzino`). Meglio un utente FTP dedicato che veda solo quella cartella.
+- [ ] **[Tu]** Su GitHub, in Settings > Secrets and variables > Actions > **Secrets**, aggiungi:
+  - `BACKUP_DATABASE_URL`: stringa di connessione Neon (la stessa di `.env`)
+  - `BACKUP_FTP_URL`: `ftp://host/backup-magazzino` oppure `sftp://host/backup-magazzino`
+  - `BACKUP_FTP_USER` e `BACKUP_FTP_PASSWORD`
+  - facoltativo `BACKUP_PASSPHRASE`: se c'è, i dump vengono cifrati. **Conservala nel gestore password**: senza, i backup non si aprono.
+
+  Oppure da terminale, nella cartella del progetto (ogni comando chiede il valore):
+  ```bash
+  gh secret set BACKUP_DATABASE_URL
+  gh secret set BACKUP_FTP_URL
+  gh secret set BACKUP_FTP_USER
+  gh secret set BACKUP_FTP_PASSWORD
+  ```
+- [ ] Se il server accetta solo FTP non cifrato, aggiungi in **Variables** `BACKUP_FTP_TLS` = `false` (di default il collegamento FTP è cifrato, FTPS). `BACKUP_RETENTION_DAYS` cambia i 90 giorni.
+- [ ] Prova subito: Actions > Backup database > **Run workflow**, poi controlla che il file sia sul server.
+
+### Da sapere
+- Se un backup fallisce, GitHub manda una email a chi ha modificato per ultimo il workflow.
+- Su un repository pubblico GitHub sospende i workflow pianificati dopo 60 giorni senza commit: avvisa per email prima, e basta riattivarlo da Actions con un clic.
+- I log del workflow sono pubblici come il repository, ma non contengono né i dati né le password (GitHub li maschera).
+
+### Ripristino
+```bash
+gpg -d magazzino-AAAA-MM-GG.dump.gpg > magazzino.dump    # solo se cifrato
+pg_restore --clean --if-exists --no-owner --no-acl -d '<stringa di connessione Neon>' magazzino.dump
+```
+Serve `pg_restore` di versione uguale o superiore a quella di Postgres su Neon (oggi 18; su Mac: `brew install libpq`).

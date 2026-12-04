@@ -1,0 +1,41 @@
+name: Backup database
+
+on:
+  schedule:
+    - cron: '15 2 * * *'   # ogni notte alle 02:15 UTC (03:15 in inverno, 04:15 in estate)
+  workflow_dispatch:        # per lanciarlo a mano da GitHub: Actions > Backup database > Run workflow
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-database
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PG_MAJOR: '18'   # deve essere >= alla versione di Postgres su Neon
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installa pg_dump e lftp
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          sudo apt-get install -y -qq "postgresql-client-$PG_MAJOR" lftp
+
+      - name: Backup su FTP
+        run: scripts/backup.sh
+        env:
+          PG_BIN: /usr/lib/postgresql/${{ env.PG_MAJOR }}/bin
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          FTP_URL: ${{ secrets.BACKUP_FTP_URL }}
+          FTP_USER: ${{ secrets.BACKUP_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.BACKUP_FTP_PASSWORD }}
+          FTP_TLS: ${{ vars.BACKUP_FTP_TLS || 'true' }}
+          RETENTION_DAYS: ${{ vars.BACKUP_RETENTION_DAYS || '90' }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
