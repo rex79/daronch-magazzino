@@ -170,6 +170,7 @@ h1 { font-size: 1.6rem; margin: 0 0 18px; }
 body.admin { -webkit-user-select: text; user-select: text; font-size: 18px; }
 body.admin .schermo { display: none; }
 body.admin main > * { max-width: 1200px; margin-left: auto; margin-right: auto; }
+body.admin main > input { display: block; } /* un input è in linea: senza questo i margini auto non lo centrano */
 .back { display: none; }
 .row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; } .row > * { flex: 1; }
 body.admin main button, .btn {
