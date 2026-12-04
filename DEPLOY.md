@@ -29,29 +29,26 @@ Chi fa cosa: **[Tu]** passaggi con account, password e token; **[Io]** passaggi 
 - [ ] `/#/admin` chiede la password e la accetta.
 - [ ] In Admin crea un articolo di prova, registra un carico, poi eliminalo.
 
-## 4. Import finale da Heroku
-Da fare sul tuo Mac, a progetto concluso. L'import gira in locale e scrive sul database di Neon.
+## 4. Passaggio da Heroku (giorno del go-live)
+Da fare sul tuo Mac. Serve `DATABASE_URL` di Neon nel file `.env`, la CLI `heroku` autenticata e `psql`.
 
-- [ ] Esporta gli articoli da Heroku (sostituisci `NOME_APP`):
+- [ ] Nei giorni prima: prova il passaggio senza salvare niente (esporta da Heroku, carica su Neon dentro una transazione e annulla):
   ```bash
-  heroku pg:psql -a NOME_APP -c "\copy (select materiale,forma,misura,peso,barre,quantita,note,spessore from magazzinos order by materiale,forma,misura) to 'export.csv' csv header"
-  heroku pg:psql -a NOME_APP -c "\copy (select nome,ordine from materialis order by ordine) to 'materiali.csv' csv header"
+  scripts/go-live.sh
   ```
-- [ ] Importa gli articoli sul nuovo database:
+  Deve finire con "Prova riuscita" e le barre totali uguali tra nuova app e Heroku.
+- [ ] Avvisa gli operatori e ferma la vecchia app, così nessuno registra movimenti durante il passaggio:
   ```bash
-  DATABASE_URL='<stringa di connessione Neon>' npm run import:csv -- export.csv
+  heroku maintenance:on -a daronch-magazzino
   ```
-- [ ] Applica l'ordine dei materiali (gli articoli non lo contengono):
+- [ ] Passaggio vero (rifiuta di partire se Heroku non è in manutenzione o se sulla nuova app ci sono già movimenti):
   ```bash
-  psql '<stringa di connessione Neon>' -c "create temp table m(nome text, ordine int)" \
-    -c "\copy m from 'materiali.csv' csv header" \
-    -c "update materiali t set ordine = m.ordine from m where m.nome = t.nome"
+  scripts/go-live.sh --esegui
   ```
-  (se usi più comandi `-c` con `\copy`, eseguili in una sola sessione `psql` interattiva.)
-- [ ] Controlla i conteggi: righe in `export.csv` contro `select count(*) from magazzino`.
 - [ ] Verifica a campione 5 articoli (barre e kg) tra vecchia e nuova app.
+- [ ] Sul tablet apri `https://magazzino-urxs.onrender.com` e aggiungilo alla schermata Home.
 - [ ] Scarica un export CSV da Admin e conservalo come backup iniziale.
-- [ ] Spegni Heroku solo dopo qualche giorno di uso senza problemi.
+- [ ] Lascia Heroku in manutenzione e spegnilo solo dopo qualche giorno di uso senza problemi.
 
 ## 5. Dopo il lancio
 - [ ] Pianifica un export CSV periodico (da Admin o con `npm run export:csv`) come backup di emergenza.
